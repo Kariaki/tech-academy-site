@@ -1,7 +1,7 @@
 
 'use client';
 
-import * as React from 'react'; // Added this line
+import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'next/navigation';
@@ -86,17 +86,32 @@ export default function RegisterPage() {
               // Redirect to Paystack's checkout page
               window.location.href = paystackData.authorizationUrl;
             } else {
-              toast({ title: 'Payment Initialization Failed', description: 'Could not get payment link from Paystack.', variant: 'destructive' });
+              toast({ title: 'Payment Initialization Failed', description: 'Could not get payment link from Paystack. Please check server logs.', variant: 'destructive' });
               setIsSubmitting(false);
             }
           } else {
-            const errorData = await paystackResponse.json();
-            toast({ title: 'Payment Initialization Failed', description: errorData.message || 'Something went wrong with Paystack.', variant: 'destructive' });
+            let errorDescription = 'Something went wrong with Paystack.';
+            try {
+              const contentType = paystackResponse.headers.get("content-type");
+              if (contentType && contentType.indexOf("application/json") !== -1) {
+                const errorData = await paystackResponse.json();
+                errorDescription = errorData.message || errorDescription;
+              } else {
+                // It's not JSON, likely HTML error page
+                const errorText = await paystackResponse.text();
+                errorDescription = `Payment initialization server error. Status: ${paystackResponse.status}.`;
+                console.error("Paystack initiation returned non-JSON response:", errorText);
+              }
+            } catch (e) {
+              console.error("Error processing Paystack error response:", e);
+              errorDescription = `Payment initialization failed. Could not process server response. Status: ${paystackResponse.status}.`;
+            }
+            toast({ title: 'Payment Initialization Failed', description: errorDescription, variant: 'destructive' });
             setIsSubmitting(false);
           }
         } catch (paymentError) {
-          console.error('Paystack initiation error:', paymentError);
-          toast({ title: 'Payment Error', description: 'An unexpected error occurred while initiating payment. Please try again.', variant: 'destructive' });
+          console.error('Paystack initiation network/client error:', paymentError);
+          toast({ title: 'Payment Error', description: 'An unexpected error occurred while initiating payment. Please check your connection and try again.', variant: 'destructive' });
           setIsSubmitting(false);
         }
 
