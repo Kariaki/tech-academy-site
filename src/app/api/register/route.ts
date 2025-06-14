@@ -54,18 +54,39 @@ export async function POST(request: Request) {
 
     // --- Send Confirmation Email ---
     try {
-     // const emailHtml = createRegistrationConfirmationEmailHtml(newUser.firstName, newUser.courseName); // courseName here is the category/id
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
+      const simpleEmailHtml = `
+        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+          <div style="max-width: 600px; margin: 20px auto; padding: 20px; border: 1px solid #ddd; border-radius: 5px;">
+            <h1 style="font-size: 24px; color: #4F5B93; text-align: center;">Welcome to Academia, ${newUser.firstName}!</h1>
+            <p>Thank you for registering for the course: <strong>${newUser.courseName}</strong>.</p>
+            <p>We are thrilled to have you as part of our learning community. You can access your dashboard and course materials by logging into your account.</p>
+            <div style="text-align: center; margin: 20px 0;">
+              <a href="${appUrl}/dashboard/learner" style="background-color: #4F5B93; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">
+                Go to Your Dashboard
+              </a>
+            </div>
+            <p>If you have any questions, feel free to reply to this email or contact our support team.</p>
+            <p>Happy learning!</p>
+            <p>Best regards,<br/>The Academia Team</p>
+            <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+            <p style="text-align: center; font-size: 12px; color: #777;">
+              You received this email because you registered an account on Academia.
+            </p>
+          </div>
+        </div>
+      `;
+
       const emailResult = await sendEmail({
         to: newUser.email,
         subject: `Welcome to Academia! Enrollment Confirmation for ${newUser.courseName}`,
-        html: 'email example',
+        html: simpleEmailHtml,
       });
 
       if (emailResult.success) {
         console.log(`POST /api/register: Confirmation email sent successfully to ${newUser.email}.`);
       } else {
         console.warn(`POST /api/register: Failed to send confirmation email to ${newUser.email}. Reason: ${emailResult.message}`, emailResult.error);
-        // We don't block registration if email fails, but we log it.
       }
     } catch (emailError: any) {
       console.error(`POST /api/register: Exception while trying to send confirmation email to ${newUser.email}`, emailError);
