@@ -88,6 +88,7 @@ export default function RegisterPage() {
             } else {
               toast({ title: 'Payment Initialization Failed', description: 'Could not get payment link from Paystack. Please check server logs.', variant: 'destructive' });
               setIsSubmitting(false);
+              return; // Stop execution
             }
           } else {
             let errorDescription = 'Something went wrong with Paystack.';
@@ -95,13 +96,17 @@ export default function RegisterPage() {
               const contentType = paystackResponse.headers.get("content-type");
               if (contentType && contentType.includes("application/json")) {
                 const errorData = await paystackResponse.json();
-                errorDescription = errorData.message || errorDescription;
-                 if (errorData && Object.keys(errorData).length === 0) {
-                    errorDescription = 'Payment initialization failed: Server returned an empty error response.';
-                    console.error('Paystack initiation failed: Server returned an empty JSON object.', errorData);
+                if (errorData && errorData.message) {
+                  errorDescription = errorData.message;
+                  console.error('Paystack initiation failed (parsed JSON):', errorData);
+                } else if (errorData && Object.keys(errorData).length === 0 && errorData.constructor === Object) {
+                    errorDescription = 'Payment initialization failed: The server returned an empty error response. Please check server logs.';
+                    console.error('Paystack initiation failed: Server returned an empty JSON object.', JSON.stringify(errorData));
+                } else {
+                    errorDescription = 'Payment initialization failed: The server sent an unexpected error format. Please check server logs.';
+                    console.error('Paystack initiation failed: Server returned non-standard JSON error.', JSON.stringify(errorData));
                 }
               } else {
-                // It's not JSON, likely HTML error page
                 const errorText = await paystackResponse.text();
                 errorDescription = `Payment initialization server error (Status: ${paystackResponse.status}).`;
                 console.error("Paystack initiation returned non-JSON response:", errorText.substring(0, 500));
@@ -112,11 +117,13 @@ export default function RegisterPage() {
             }
             toast({ title: 'Payment Initialization Failed', description: errorDescription, variant: 'destructive' });
             setIsSubmitting(false);
+            return; // Stop execution
           }
         } catch (paymentError) {
           console.error('Paystack initiation network/client error:', paymentError);
           toast({ title: 'Payment Error', description: 'An unexpected error occurred while initiating payment. Please check your connection and try again.', variant: 'destructive' });
           setIsSubmitting(false);
+          return; // Stop execution
         }
 
       } else {
@@ -131,31 +138,35 @@ export default function RegisterPage() {
               console.error('Registration failed (parsed JSON):', errorData);
             } else if (errorData && Object.keys(errorData).length === 0 && errorData.constructor === Object) {
               errorDescription = 'Registration failed: The server returned an empty error response. Please check server logs.';
-              console.error('Registration failed: Server returned an empty JSON object.', errorData);
+              console.error('Registration failed: Server returned an empty JSON object.', JSON.stringify(errorData));
             } else {
               errorDescription = 'Registration failed: The server sent an unexpected error format. Please check server logs.';
-              console.error('Registration failed: Server returned non-standard JSON error.', errorData);
+              console.error('Registration failed: Server returned non-standard JSON error.', JSON.stringify(errorData));
             }
           } else {
-            // Not JSON, likely HTML error page
             const errorText = await registrationResponse.text();
             errorDescription = `Registration failed. Server returned a non-JSON response (Status: ${registrationResponse.status}).`;
             console.error('Registration server returned non-JSON response (snippet):', errorText.substring(0, 500));
           }
         } catch (e) {
-          // Error parsing the error response itself
           console.error('Error processing registration failure response:', e);
           errorDescription = `Registration failed, and there was an issue processing the error message from the server (Status: ${registrationResponse.status}).`;
         }
         
         toast({ title: 'Registration Failed', description: errorDescription, variant: 'destructive' });
         setIsSubmitting(false);
+        return; // Stop execution
       }
     } catch (error) {
       console.error('Registration submission error:', error);
       toast({ title: 'Registration Failed', description: 'An unexpected error occurred. Please try again.', variant: 'destructive' });
       setIsSubmitting(false);
+      return; // Stop execution
     }
+    // It's good practice to ensure isSubmitting is reset if all operations complete successfully
+    // but in this flow, successful Paystack initiation redirects, so this might not be strictly necessary.
+    // However, if redirect fails for some reason *after* Paystack URL is obtained but before redirect happens:
+    setIsSubmitting(false);
   }
 
   return (
@@ -256,4 +267,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-
