@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     // --- Send Confirmation Email ---
     try {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
-      const simpleEmailHtml = `
+      const emailHtml = `
         <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
           <div style="max-width: 600px; margin: 20px auto; padding: 20px; border: 1px solid #ddd; border-radius: 5px;">
             <h1 style="font-size: 24px; color: #4F5B93; text-align: center;">Welcome to Academia, ${newUser.firstName}!</h1>
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       const emailResult = await sendEmail({
         to: newUser.email,
         subject: `Welcome to Academia! Enrollment Confirmation for ${newUser.courseName}`,
-        html: simpleEmailHtml,
+        html: emailHtml,
       });
 
       if (emailResult.success) {
