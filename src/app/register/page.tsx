@@ -1,6 +1,7 @@
 
 'use client';
 
+import * as React from 'react'; // Added this line
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'next/navigation';
@@ -210,4 +211,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-
