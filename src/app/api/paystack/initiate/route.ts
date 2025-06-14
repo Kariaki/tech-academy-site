@@ -2,7 +2,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Paystack } from '@paystack/paystack-sdk';
 
-// Ensure your Paystack Secret Key is stored in your environment variables
 const paystackSecretKey = process.env.PAYSTACK_SECRET_KEY;
 
 export async function POST(req: NextRequest) {
@@ -12,12 +11,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Paystack secret key is not configured. Please contact support.' }, { status: 500 });
     }
 
-    // Initialize Paystack SDK here, now that we've confirmed the key exists.
     const paystack = new Paystack(paystackSecretKey);
 
     const { amount, email, courseName } = await req.json();
 
-    // Basic validation
     if (!amount || !email || !courseName) {
       return NextResponse.json({ message: 'Missing required payment details: amount, email, or courseName' }, { status: 400 });
     }
@@ -34,18 +31,14 @@ export async function POST(req: NextRequest) {
         course_name: courseName,
         // Add any other relevant metadata here
       },
-      // You can add callback_url here if you are using redirects, but for popup, it's handled client-side
+      // callback_url: 'YOUR_APP_CALLBACK_URL', // Important for Paystack to redirect after payment
     };
 
     const response = await paystack.transaction.initialize(transactionDetails);
 
-    if (response.status && response.data && response.data.access_code && response.data.reference) {
-      // Return access_code and reference for client-side SDK
+    if (response.status && response.data && response.data.authorization_url) {
       return NextResponse.json({ 
-        accessCode: response.data.access_code,
-        reference: response.data.reference,
-        email: email, // Pass back email for consistency
-        amountInKobo: amountInKobo, // Pass back amount in kobo
+        authorization_url: response.data.authorization_url,
       });
     } else {
       console.error('Paystack initialization failed:', response.message, response.data);
@@ -59,7 +52,6 @@ export async function POST(req: NextRequest) {
         errorMessage = `Payment initiation failed: ${error.message}`;
     }
     if (error.response && error.response.data && error.response.data.message) {
-        // If Paystack SDK throws an error with a response object
         errorMessage = `Paystack error: ${error.response.data.message}`;
     }
     return NextResponse.json({ message: errorMessage, details: error.toString() }, { status: 500 });

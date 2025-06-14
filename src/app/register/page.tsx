@@ -5,7 +5,6 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { usePaystackPayment } from 'react-paystack';
 import {
   Form,
   FormControl,
@@ -23,16 +22,6 @@ import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
 const COURSE_AMOUNT_NGN = 10000; // Example: 10,000 NGN
-
-// IMPORTANT: Add your Paystack Public Key to .env.local as NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY
-const PAYSTACK_PUBLIC_KEY = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
-
-interface PaystackConfig {
-  reference: string;
-  email: string;
-  amount: number; // Amount in kobo
-  publicKey: string;
-}
 
 export default function RegisterPage() {
   const { toast } = useToast();
@@ -53,59 +42,9 @@ export default function RegisterPage() {
   });
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [paymentConfig, setPaymentConfig] = React.useState<PaystackConfig | null>(null);
-  
-  const initializePayment = usePaystackPayment(paymentConfig as PaystackConfig);
-
-  const handlePaymentSuccess = async (transaction: any) => {
-    toast({ title: 'Payment Successful (Client)', description: `Reference: ${transaction.reference}. Verifying...` });
-    setIsSubmitting(true); // Keep submitting true while verifying
-
-    try {
-      const verifyResponse = await fetch('/api/paystack/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reference: transaction.reference }),
-      });
-
-      const verifyData = await verifyResponse.json();
-
-      if (verifyResponse.ok && verifyData.status === 'success') {
-        toast({ title: 'Payment Verified!', description: 'Enrollment complete. Redirecting to dashboard...' });
-        // TODO: Redirect to a learner dashboard or course page
-        router.push('/dashboard/learner'); 
-      } else {
-        toast({ title: 'Payment Verification Failed', description: verifyData.message || 'Could not verify payment. Please contact support.', variant: 'destructive' });
-      }
-    } catch (error) {
-      console.error('Payment verification error:', error);
-      toast({ title: 'Verification Error', description: 'An error occurred while verifying payment. Contact support.', variant: 'destructive' });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handlePaymentClose = () => {
-    toast({ title: 'Payment Popup Closed', description: 'You can try paying again if you wish.', variant: 'default' });
-    setIsSubmitting(false);
-  };
-  
-  React.useEffect(() => {
-    if (paymentConfig && paymentConfig.publicKey && paymentConfig.reference) {
-      initializePayment(handlePaymentSuccess, handlePaymentClose);
-    }
-  }, [paymentConfig, initializePayment]);
-
 
   async function onSubmit(data: RegistrationFormData) {
     setIsSubmitting(true);
-
-    if (!PAYSTACK_PUBLIC_KEY) {
-      toast({ title: 'Configuration Error', description: 'Paystack public key is not set. Payment cannot proceed.', variant: 'destructive' });
-      console.error('NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY is not set in environment variables.');
-      setIsSubmitting(false);
-      return;
-    }
 
     try {
       // Step 1: Register User
@@ -133,7 +72,7 @@ export default function RegisterPage() {
       
       toast({ title: 'Registration Complete!', description: `Welcome, ${data.firstName}! Proceeding to payment.`, variant: 'default' });
 
-      // Step 2: Initiate Paystack Transaction (get reference, email, amountInKobo)
+      // Step 2: Initiate Paystack Transaction (get authorization_url)
       const paystackInitResponse = await fetch('/api/paystack/initiate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -162,16 +101,12 @@ export default function RegisterPage() {
 
       const paystackInitData = await paystackInitResponse.json();
 
-      if (paystackInitData.reference && paystackInitData.email && paystackInitData.amountInKobo) {
-        setPaymentConfig({
-            reference: paystackInitData.reference,
-            email: paystackInitData.email,
-            amount: paystackInitData.amountInKobo,
-            publicKey: PAYSTACK_PUBLIC_KEY,
-        });
-        // The useEffect will call initializePayment now
+      if (paystackInitData.authorization_url) {
+        router.push(paystackInitData.authorization_url);
+        // setIsSubmitting will effectively remain true as the page navigates away.
+        // If the user comes back, the form state would be fresh.
       } else {
-        toast({ title: 'Payment Setup Error', description: 'Missing necessary details from Paystack. Please try again.', variant: 'destructive' });
+        toast({ title: 'Payment Setup Error', description: 'Missing authorization URL from Paystack. Please try again.', variant: 'destructive' });
         setIsSubmitting(false);
       }
 
@@ -180,7 +115,6 @@ export default function RegisterPage() {
       toast({ title: 'Error', description: 'An unexpected error occurred. Please try again.', variant: 'destructive' });
       setIsSubmitting(false);
     }
-    // setIsSubmitting will be handled by onSuccess/onClose or if an error occurs earlier
   }
 
   return (
@@ -190,9 +124,6 @@ export default function RegisterPage() {
           <CardTitle className="text-3xl font-headline text-primary">Join Academia</CardTitle>
           <CardDescription className="text-foreground/70">
             Register for {courseName === 'Unknown Course' ? 'a course' : `"${courseName}"`} and start your learning journey.
-            {!PAYSTACK_PUBLIC_KEY && (
-              <p className="text-red-500 text-xs mt-2">Payment system is currently unavailable. Administrator: Please set NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY.</p>
-            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -246,7 +177,7 @@ export default function RegisterPage() {
                   <FormItem>
                     <FormLabel>Phone Number (Optional)</FormLabel>
                     <FormControl>
-                      <Input type="tel" placeholder="123-456-7890" {...field} disabled={isSubmitting || !PAYSTACK_PUBLIC_KEY} />
+                      <Input type="tel" placeholder="123-456-7890" {...field} disabled={isSubmitting} />
                     </FormControl>
                     <FormDescription>
                       We'll use this to send important updates if provided.
@@ -274,7 +205,7 @@ export default function RegisterPage() {
                   Privacy Policy
                 </Link>.
               </p>
-              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSubmitting || !PAYSTACK_PUBLIC_KEY}>
+              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSubmitting}>
                 {isSubmitting ? 'Processing...' : `Enroll & Pay ${COURSE_AMOUNT_NGN} NGN`}
               </Button>
             </form>
