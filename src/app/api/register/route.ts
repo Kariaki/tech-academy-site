@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
-import { sendEmail } from '@/lib/emailService';
+import { sendEmail } from '@/lib/emailservice';
 
 export async function POST(request: Request) {
   console.log('POST /api/register: Received request');
