@@ -93,18 +93,22 @@ export default function RegisterPage() {
             let errorDescription = 'Something went wrong with Paystack.';
             try {
               const contentType = paystackResponse.headers.get("content-type");
-              if (contentType && contentType.indexOf("application/json") !== -1) {
+              if (contentType && contentType.includes("application/json")) {
                 const errorData = await paystackResponse.json();
                 errorDescription = errorData.message || errorDescription;
+                 if (errorData && Object.keys(errorData).length === 0) {
+                    errorDescription = 'Payment initialization failed: Server returned an empty error response.';
+                    console.error('Paystack initiation failed: Server returned an empty JSON object.', errorData);
+                }
               } else {
                 // It's not JSON, likely HTML error page
                 const errorText = await paystackResponse.text();
-                errorDescription = `Payment initialization server error. Status: ${paystackResponse.status}.`;
-                console.error("Paystack initiation returned non-JSON response:", errorText);
+                errorDescription = `Payment initialization server error (Status: ${paystackResponse.status}).`;
+                console.error("Paystack initiation returned non-JSON response:", errorText.substring(0, 500));
               }
             } catch (e) {
               console.error("Error processing Paystack error response:", e);
-              errorDescription = `Payment initialization failed. Could not process server response. Status: ${paystackResponse.status}.`;
+              errorDescription = `Payment initialization failed. Could not process server response (Status: ${paystackResponse.status}).`;
             }
             toast({ title: 'Payment Initialization Failed', description: errorDescription, variant: 'destructive' });
             setIsSubmitting(false);
@@ -116,9 +120,35 @@ export default function RegisterPage() {
         }
 
       } else {
-        const errorData = await registrationResponse.json();
-        console.error('Registration failed:', errorData);
-        toast({ title: 'Registration Failed', description: errorData.message || 'Something went wrong during registration.', variant: 'destructive' });
+        // REGISTRATION FAILED
+        let errorDescription = 'An unknown error occurred during registration.';
+        try {
+          const contentType = registrationResponse.headers.get("content-type");
+          if (contentType && contentType.includes("application/json")) {
+            const errorData = await registrationResponse.json();
+            if (errorData && errorData.message) {
+              errorDescription = errorData.message;
+              console.error('Registration failed (parsed JSON):', errorData);
+            } else if (errorData && Object.keys(errorData).length === 0 && errorData.constructor === Object) {
+              errorDescription = 'Registration failed: The server returned an empty error response. Please check server logs.';
+              console.error('Registration failed: Server returned an empty JSON object.', errorData);
+            } else {
+              errorDescription = 'Registration failed: The server sent an unexpected error format. Please check server logs.';
+              console.error('Registration failed: Server returned non-standard JSON error.', errorData);
+            }
+          } else {
+            // Not JSON, likely HTML error page
+            const errorText = await registrationResponse.text();
+            errorDescription = `Registration failed. Server returned a non-JSON response (Status: ${registrationResponse.status}).`;
+            console.error('Registration server returned non-JSON response (snippet):', errorText.substring(0, 500));
+          }
+        } catch (e) {
+          // Error parsing the error response itself
+          console.error('Error processing registration failure response:', e);
+          errorDescription = `Registration failed, and there was an issue processing the error message from the server (Status: ${registrationResponse.status}).`;
+        }
+        
+        toast({ title: 'Registration Failed', description: errorDescription, variant: 'destructive' });
         setIsSubmitting(false);
       }
     } catch (error) {
@@ -226,3 +256,4 @@ export default function RegisterPage() {
     </div>
   );
 }
+
