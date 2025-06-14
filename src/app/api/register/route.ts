@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
-import { sendEmail, createRegistrationConfirmationEmailHtml } from '@/lib/emailService';
+import { sendEmail } from '@/lib/emailService';
 
 export async function POST(request: Request) {
   console.log('POST /api/register: Received request');
@@ -54,11 +54,11 @@ export async function POST(request: Request) {
 
     // --- Send Confirmation Email ---
     try {
-      const emailHtml = createRegistrationConfirmationEmailHtml(newUser.firstName, newUser.courseName); // courseName here is the category/id
+     // const emailHtml = createRegistrationConfirmationEmailHtml(newUser.firstName, newUser.courseName); // courseName here is the category/id
       const emailResult = await sendEmail({
         to: newUser.email,
         subject: `Welcome to Academia! Enrollment Confirmation for ${newUser.courseName}`,
-        html: emailHtml,
+        html: 'email example',
       });
 
       if (emailResult.success) {
