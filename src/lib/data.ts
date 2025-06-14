@@ -31,7 +31,7 @@ export const mockCourses: Course[] = [
     description: 'A comprehensive introduction to software engineering principles and practices.',
     longDescription: 'This meta-course covers the full spectrum of software development, preparing you for a career in tech. You will learn about different specializations and choose your path.',
     imageUrl: '/images/software-engineering-asset.jpg',
-    category: 'Software Development',
+    category: 'se-fundamentals', // Updated
     level: 'Beginner',
     duration: '12 Weeks',
     mentorIds: ['mentor1', 'mentor2'],
@@ -42,7 +42,7 @@ export const mockCourses: Course[] = [
         title: 'Frontend Development',
         description: 'Learn to build modern, responsive user interfaces with HTML, CSS, and JavaScript frameworks.',
         imageUrl: '/images/web-development.webp',
-        category: 'Web Development',
+        category: 'se-frontend', // Updated
         level: 'Beginner',
         duration: '8 Weeks',
         mentorIds: ['mentor1'],
@@ -60,7 +60,7 @@ export const mockCourses: Course[] = [
         title: 'Backend Development',
         description: 'Master server-side programming, databases, and API development.',
         imageUrl: '/images/backend-development.jpg',
-        category: 'Web Development',
+        category: 'se-backend', // Updated
         level: 'Intermediate',
         duration: '10 Weeks',
         mentorIds: ['mentor2'],
@@ -112,7 +112,7 @@ export const mockCourses: Course[] = [
     description: 'Master the principles and practices of software testing, from manual to automation.',
     longDescription: 'Software testing is a crucial part of the software development lifecycle, ensuring that applications function correctly, reliably, and securely. This course provides a comprehensive introduction to the world of software testing, covering fundamental concepts, methodologies, and techniques. You will learn how to identify and report defects, design effective test cases, and understand the role of testing in delivering high-quality software.',
     imageUrl: '/images/software-testing-asset.jpg',
-    category: 'Software Testing', 
+    category: 'software-testing', // Updated
     level: 'Intermediate',
     duration: '10 Weeks',
     mentorIds: ['mentor3'],
@@ -147,7 +147,7 @@ export const mockCourses: Course[] = [
     description: 'Learn the principles of user experience design, from research to prototyping.',
     longDescription: 'Understand user needs, create wireframes and prototypes, and conduct usability testing. This course focuses on creating user-centered digital products.',
     imageUrl: '/images/ui-ux-design-asset.png',
-    category: 'Design',
+    category: 'ui-ux', // Updated
     level: 'Beginner',
     duration: '8 Weeks',
     mentorIds: ['mentor1'],

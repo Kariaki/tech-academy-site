@@ -21,15 +21,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
-// const COURSE_AMOUNT_NGN = 10000; // Example: 10,000 NGN - Commented out as payment is disabled
-
 export default function RegisterPage() {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const courseNameParam = searchParams.get('course');
+  const courseNameDisplayParam = searchParams.get('courseNameDisplay');
+  const courseNameToRegisterParam = searchParams.get('courseNameToRegister');
   
-  const courseName = courseNameParam && courseNameParam.trim() !== '' ? courseNameParam.trim() : 'Unknown Course';
+  const courseDisplayName = courseNameDisplayParam && courseNameDisplayParam.trim() !== '' ? courseNameDisplayParam.trim() : 'a course';
+  const courseNameForAPI = courseNameToRegisterParam && courseNameToRegisterParam.trim() !== '' ? courseNameToRegisterParam.trim() : 'unknown-course';
+
 
   const form = useForm<RegistrationFormData>({
     resolver: zodResolver(registrationSchema),
@@ -45,29 +46,31 @@ export default function RegisterPage() {
 
   async function onSubmit(data: RegistrationFormData) {
     setIsSubmitting(true);
+    console.log('Submitting registration for course:', courseNameForAPI, 'Display Name:', courseDisplayName);
 
     try {
       // Step 1: Register User
       const registrationResponse = await fetch('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...data, courseName: courseName }),
+        body: JSON.stringify({ ...data, courseName: courseNameForAPI }),
       });
 
       if (!registrationResponse.ok) {
         let errorDescription = 'An unknown error occurred during registration.';
         try {
           const errorData = await registrationResponse.json();
-          errorDescription = errorData.message || JSON.stringify(errorData) || 'Failed to register. Please try again.';
-          if (Object.keys(errorData).length === 0 && errorData.constructor === Object) {
-            console.error('Registration failed: Server returned an empty JSON object.');
-            errorDescription = 'Registration failed. Server returned an unexpected response.';
+          if (errorData && Object.keys(errorData).length > 0 && errorData.message) {
+            errorDescription = errorData.message;
+          } else if (errorData && Object.keys(errorData).length > 0) {
+            errorDescription = JSON.stringify(errorData);
           } else {
-            console.error('Registration failed (parsed JSON):', errorData);
+             errorDescription = `Registration failed. Server returned status: ${registrationResponse.status}. Please try again.`;
           }
+          console.error('Registration failed (parsed JSON or status):', errorData || registrationResponse.status);
         } catch (e) {
           const errorText = await registrationResponse.text();
-          errorDescription = `Registration failed. Server error (Status: ${registrationResponse.status}). Could not parse JSON response.`;
+          errorDescription = `Registration failed. Server error (Status: ${registrationResponse.status}). Response: ${errorText.substring(0,100)}.`;
           console.error('Registration server returned non-JSON response:', errorText.substring(0, 500));
         }
         toast({ title: 'Registration Failed', description: errorDescription, variant: 'destructive' });
@@ -76,58 +79,56 @@ export default function RegisterPage() {
       }
       
       const registrationData = await registrationResponse.json();
-      toast({ title: 'Registration Successful!', description: `Welcome, ${registrationData.user?.firstName || data.firstName}! Your account has been created.`, variant: 'default' });
+      toast({ title: 'Registration Successful!', description: `Welcome, ${registrationData.user?.firstName || data.firstName}! Your account for "${courseDisplayName}" has been created.`, variant: 'default' });
       
-      // Redirect to dashboard after successful registration (payment part is skipped)
-      router.push('/dashboard/learner');
-      setIsSubmitting(false); // Set submitting to false before redirecting or after a small delay if preferred
-
-
-      // Step 2: Initiate Paystack Transaction (get authorization_url) - COMMENTED OUT
+      // Payment section is commented out
       /*
-      const paystackInitResponse = await fetch('/api/paystack/initiate', {
+      console.log('Registration successful, proceeding to Paystack initialization for email:', data.email);
+      // Step 2: Initiate Paystack Payment
+      const paystackResponse = await fetch('/api/paystack/initiate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          amount: COURSE_AMOUNT_NGN,
+          amount: COURSE_AMOUNT_NGN, // This should be dynamic or configured
           email: data.email,
-          courseName: courseName,
+          courseName: courseNameForAPI, 
         }),
       });
 
-      if (!paystackInitResponse.ok) {
-        let errorDescription = 'Failed to initialize payment with Paystack.';
+      if (!paystackResponse.ok) {
+        let errorDescription = 'Payment initialization failed.';
         try {
-          const errorData = await paystackInitResponse.json();
-          errorDescription = errorData.message || JSON.stringify(errorData) || 'Could not get payment details from Paystack.';
-          if (Object.keys(errorData).length === 0 && errorData.constructor === Object) {
-             console.error('Paystack initiation failed: Server returned an empty JSON object.');
-             errorDescription = 'Payment initialization failed. Server returned an unexpected response.';
+          const errorData = await paystackResponse.json();
+           if (errorData && Object.keys(errorData).length > 0 && errorData.message) {
+            errorDescription = errorData.message;
+          } else if (errorData && Object.keys(errorData).length > 0) {
+            errorDescription = JSON.stringify(errorData);
           } else {
-            console.error('Paystack initiation failed (parsed JSON):', errorData);
+             errorDescription = `Payment initialization failed. Server returned status: ${paystackResponse.status}.`;
           }
+          console.error('Paystack initialization failed (parsed JSON or status):', errorData || paystackResponse.status);
         } catch (e) {
-          const errorText = await paystackInitResponse.text();
-          errorDescription = `Payment initialization server error (Status: ${paystackInitResponse.status}). Could not parse JSON.`;
-          console.error("Paystack initiation returned non-JSON response:", errorText.substring(0, 500));
+           const errorText = await paystackResponse.text();
+           errorDescription = `Payment initialization failed. Server error (Status: ${paystackResponse.status}). Response: ${errorText.substring(0,100)}.`;
+          console.error('Paystack initialization server returned non-JSON response:', errorText.substring(0, 500));
         }
         toast({ title: 'Payment Initialization Failed', description: errorDescription, variant: 'destructive' });
         setIsSubmitting(false);
         return;
       }
 
-      const paystackInitData = await paystackInitResponse.json();
-
-      if (paystackInitData.authorization_url) {
-        router.push(paystackInitData.authorization_url);
-        // setIsSubmitting will effectively remain true as the page navigates away.
-        // If the user comes back, the form state would be fresh.
+      const paystackData = await paystackResponse.json();
+      if (paystackData.authorization_url) {
+        router.push(paystackData.authorization_url);
       } else {
-        toast({ title: 'Payment Setup Error', description: 'Missing authorization URL from Paystack. Please try again.', variant: 'destructive' });
+        toast({ title: 'Payment Error', description: 'Could not get payment link. Please try again.', variant: 'destructive' });
         setIsSubmitting(false);
         return;
       }
       */
+      // Redirect to dashboard after successful registration (payment part is skipped)
+      router.push('/dashboard/learner');
+      // setIsSubmitting(false); // Set submitting to false before redirecting or after a small delay if preferred
 
     } catch (error) {
       console.error('Full submission error:', error);
@@ -142,7 +143,7 @@ export default function RegisterPage() {
         <CardHeader className="text-center">
           <CardTitle className="text-3xl font-headline text-primary">Join Academia</CardTitle>
           <CardDescription className="text-foreground/70">
-            Register for {courseName === 'Unknown Course' ? 'a course' : `"${courseName}"`} and start your learning journey.
+            Register for "{courseDisplayName}" and start your learning journey.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -208,10 +209,10 @@ export default function RegisterPage() {
                <FormItem>
                 <FormLabel>Course</FormLabel>
                 <FormControl>
-                  <Input value={courseName} readOnly disabled className="bg-muted/50"/>
+                  <Input value={courseDisplayName} readOnly disabled className="bg-muted/50"/>
                 </FormControl>
                 <FormDescription>
-                  You are registering for this course.
+                  You are registering for this course. The identifier sent to our system will be "{courseNameForAPI}".
                 </FormDescription>
               </FormItem>
               <p className="text-xs text-muted-foreground">
@@ -234,4 +235,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-

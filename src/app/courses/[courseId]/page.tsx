@@ -216,7 +216,7 @@ export default function CourseDetailsPage({ params }: CourseDetailsPageProps) {
           <div className="bg-card p-6 rounded-lg shadow-sm">
             <h3 className="text-xl font-headline font-semibold mb-4 text-primary">Ready to Start?</h3>
             <Button size="lg" className="w-full bg-accent hover:bg-accent/80 text-accent-foreground" asChild>
-              <Link href={`/register?course=${encodeURIComponent(course.title)}`}>Enroll Now</Link>
+              <Link href={`/register?courseNameDisplay=${encodeURIComponent(course.title)}&courseNameToRegister=${encodeURIComponent(course.category || course.id)}`}>Enroll Now</Link>
             </Button>
           </div>
         </aside>
