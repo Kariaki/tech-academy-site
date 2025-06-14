@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { registrationSchema, type RegistrationFormData } from '@/schemas/registrationSchema';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
@@ -22,6 +23,7 @@ export default function RegisterPage() {
   const { toast } = useToast();
 
   const form = useForm<RegistrationFormData>({
+
     resolver: zodResolver(registrationSchema),
     defaultValues: {
       firstName: '',
@@ -31,18 +33,22 @@ export default function RegisterPage() {
     },
   });
 
+  const router = useRouter();
+
   async function onSubmit(data: RegistrationFormData) {
     // In a real app, you'd send this data to your backend
     console.log(data);
     // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 1000));
 
-    toast({
-      title: 'Registration Successful!',
-      description: `Welcome, ${data.firstName}! We've received your registration.`,
-      variant: 'default',
-    });
-    form.reset(); // Reset form after successful submission
+    // Redirect to checkout page instead of showing success toast and resetting form
+    router.push('/checkout');
+
+    // toast({
+    //   title: 'Registration Successful!',
+    //   description: `Welcome, ${data.firstName}! We've received your registration.`,
+    //   variant: 'default',
+    // });
   }
 
   return (
@@ -125,7 +131,7 @@ export default function RegisterPage() {
                 </Link>.
               </p>
               <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? 'Registering...' : 'Register'}
+                {form.formState.isSubmitting ? 'Processing...' : 'Enroll'}
               </Button>
             </form>
           </Form>

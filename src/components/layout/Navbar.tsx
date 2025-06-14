@@ -13,7 +13,7 @@ const navLinks = [
   { href: '/courses', label: 'Courses' },
   { href: '/about-us', label: 'About Us' },
   { href: '/why-choose-us', label: 'Why Choose Us' },
-  { href: '/register', label: 'Register', isButton: true },
+  { href: '/register', label: 'Login', isButton: true },
   // { href: '/dashboard/learner', label: 'Learner Dashboard' }, // Example for later
   // { href: '/dashboard/admin', label: 'Admin Dashboard' }, // Example for later
 ];
