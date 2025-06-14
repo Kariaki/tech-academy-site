@@ -3,6 +3,7 @@ export interface Course {
   title: string;
   description: string;
   longDescription?: string;
+  requirements?: string[];
   imageUrl?: string;
   category?: string;
   duration?: string;

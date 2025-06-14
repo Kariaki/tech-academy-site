@@ -12,7 +12,7 @@
 
 # testing
 /coverage
-
+/src/config-files/
 # next.js
 /.next/
 /out/

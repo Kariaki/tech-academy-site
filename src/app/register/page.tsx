@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Button } from '@/components/ui/button';
+import { useSearchParams } from 'next/navigation';
 import {
   Form,
   FormControl,
@@ -13,7 +13,8 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { registrationSchema, type RegistrationFormData } from '@/schemas/registrationSchema';
+import { Button } from '@/components/ui/button';
+import { registrationSchema, type RegistrationFormData } from '@/schemas/registrationSchema'; // Assuming you have this schema
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
@@ -22,6 +23,8 @@ import Link from 'next/link';
 export default function RegisterPage() {
   const { toast } = useToast();
 
+  const searchParams = useSearchParams();
+  const courseName = searchParams.get('course') || 'Unknown Course'; // Get course from URL, default to 'Unknown Course'
   const form = useForm<RegistrationFormData>({
 
     resolver: zodResolver(registrationSchema),
@@ -36,19 +39,30 @@ export default function RegisterPage() {
   const router = useRouter();
 
   async function onSubmit(data: RegistrationFormData) {
-    // In a real app, you'd send this data to your backend
-    console.log(data);
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
+ try {
+      const response = await fetch('/api/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ // Corrected property name
+          ...data,
+          courseName: courseName, // Replace with actual course name if available
+        }),
+      });
 
-    // Redirect to checkout page instead of showing success toast and resetting form
-    router.push('/checkout');
-
-    // toast({
-    //   title: 'Registration Successful!',
-    //   description: `Welcome, ${data.firstName}! We've received your registration.`,
-    //   variant: 'default',
-    // });
+      if (response.ok) {
+        toast({ title: 'Registration Successful!', description: `Welcome, ${data.firstName}! We've received your registration.`, variant: 'default' });
+        router.push('/checkout');
+      } else {
+        const errorData = await response.json();
+        console.log(JSON.stringify(errorData));
+        toast({ title: 'Registration Failed', description: errorData.message || 'Something went wrong during registration.', variant: 'destructive' });
+      }
+    } catch (error) {
+      console.error('Registration submission error:', error);
+      toast({ title: 'Registration Failed', description: 'An unexpected error occurred. Please try again.', variant: 'destructive' });
+    }
   }
 
   return (

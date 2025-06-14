@@ -153,6 +153,20 @@ export default function CourseDetailsPage({ params }: CourseDetailsPageProps) {
             </section>
           )}
 
+          {/* Requirements */}
+          {course.requirements && course.requirements.length > 0 && (
+            <section>
+              <h2 className="text-2xl font-headline font-semibold mb-4 text-primary">Requirements</h2>
+              <ul className="list-none space-y-2 pl-0">
+                {course.requirements.map((requirement, index) => (
+                  <li key={index} className="flex items-start">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-2 mt-0.5 shrink-0" />
+                    <span className="text-foreground/80">{requirement}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {/* Syllabus / Course Content */}
           {course.syllabus && course.syllabus.length > 0 && (
             <section>

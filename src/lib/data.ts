@@ -35,6 +35,7 @@ export const mockCourses: Course[] = [
     level: 'Beginner',
     duration: '12 Weeks',
     mentorIds: ['mentor1', 'mentor2'],
+    requirements: ['A mobile phone', 'Internet connection', '3-5 hours of study time per day', 'A laptop or desktop computer'],
     subCourses: [
       {
         id: 'frontend',
@@ -45,6 +46,7 @@ export const mockCourses: Course[] = [
         level: 'Beginner',
         duration: '8 Weeks',
         mentorIds: ['mentor1'],
+        requirements: ['A mobile phone', 'Internet connection', '3-5 hours of study time per day', 'A laptop or desktop computer'],
         prerequisites: ['Basic computer literacy'],
         syllabus: [
           { week: 1, topic: 'Introduction to Web Development', content: 'HTML, CSS, JavaScript basics.'},
@@ -62,6 +64,7 @@ export const mockCourses: Course[] = [
         level: 'Intermediate',
         duration: '10 Weeks',
         mentorIds: ['mentor2'],
+        requirements: ['A mobile phone', 'Internet connection', '3-5 hours of study time per day', 'A laptop or desktop computer'],
         prerequisites: ['Basic programming knowledge (e.g., Python or JavaScript)'],
     syllabus: [
       {
@@ -107,13 +110,14 @@ export const mockCourses: Course[] = [
     id: 'software-testing',
     title: 'Software Testing',
     description: 'Master the principles and practices of software testing, from manual to automation.',
-    longDescription: 'This intensive bootcamp will equip you with the skills to extract valuable insights from data and build predictive models. Learn Python, Pandas, Scikit-learn, and more.',
+    longDescription: 'Software testing is a crucial part of the software development lifecycle, ensuring that applications function correctly, reliably, and securely. This course provides a comprehensive introduction to the world of software testing, covering fundamental concepts, methodologies, and techniques. You will learn how to identify and report defects, design effective test cases, and understand the role of testing in delivering high-quality software.',
     imageUrl: '/images/software-testing-asset.jpg',
     category: 'Software Testing', 
     level: 'Intermediate',
     duration: '10 Weeks',
     mentorIds: ['mentor3'],
-    prerequisites: ['Basic Python programming', 'Understanding of basic statistics'],
+    requirements: ['A mobile phone', 'Internet connection', '3-5 hours of study time per day', 'A laptop or desktop computer is recommended but not strictly required for the first 4-6 months'],
+    prerequisites: ['No prior programming knowledge required, although basic computer literacy is recommended.'],
     syllabus: [{
       week: 1,
       topic: 'Foundations of QA',
@@ -147,6 +151,7 @@ export const mockCourses: Course[] = [
     level: 'Beginner',
     duration: '8 Weeks',
     mentorIds: ['mentor1'],
+    requirements: ['A mobile phone', 'Internet connection', '3-5 hours of study time per day', 'A laptop or desktop computer'],
     prerequisites: [],
     syllabus: [
  {
