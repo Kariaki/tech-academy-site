@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,19 +15,27 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { registrationSchema, type RegistrationFormData } from '@/schemas/registrationSchema'; // Assuming you have this schema
+import { registrationSchema, type RegistrationFormData } from '@/schemas/registrationSchema'; 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
+// Define a placeholder amount for the course.
+// Paystack expects the amount in the smallest currency unit (kobo for NGN).
+// The API /api/paystack/initiate will handle conversion from NGN to kobo if amount is sent in NGN.
+const COURSE_AMOUNT_NGN = 10000; // Example: 10,000 NGN
+
 export default function RegisterPage() {
   const { toast } = useToast();
-
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const courseName = searchParams.get('course') || 'Unknown Course'; // Get course from URL, default to 'Unknown Course'
-  const form = useForm<RegistrationFormData>({
+  const courseNameParam = searchParams.get('course');
+  
+  // Ensure courseName is a non-empty string, default if not present or invalid
+  const courseName = courseNameParam && courseNameParam.trim() !== '' ? courseNameParam.trim() : 'Unknown Course';
 
+  const form = useForm<RegistrationFormData>({
     resolver: zodResolver(registrationSchema),
     defaultValues: {
       firstName: '',
@@ -36,32 +45,70 @@ export default function RegisterPage() {
     },
   });
 
-  const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   async function onSubmit(data: RegistrationFormData) {
- try {
-      const response = await fetch('/api/register', {
+    setIsSubmitting(true);
+    try {
+      const registrationResponse = await fetch('/api/register', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ // Corrected property name
+        body: JSON.stringify({
           ...data,
-          courseName: courseName, // Replace with actual course name if available
+          courseName: courseName,
         }),
       });
 
-      if (response.ok) {
-        toast({ title: 'Registration Successful!', description: `Welcome, ${data.firstName}! We've received your registration.`, variant: 'default' });
-        router.push('/checkout');
+      if (registrationResponse.ok) {
+        // const registrationData = await registrationResponse.json(); // You might use this if needed
+        toast({ title: 'Registration Step 1 Complete!', description: `Welcome, ${data.firstName}! Proceeding to payment.`, variant: 'default' });
+
+        // Now, initiate Paystack payment
+        try {
+          const paystackResponse = await fetch('/api/paystack/initiate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              amount: COURSE_AMOUNT_NGN, // Send amount in NGN, API will convert to kobo
+              email: data.email,
+              courseName: courseName,
+            }),
+          });
+
+          if (paystackResponse.ok) {
+            const paystackData = await paystackResponse.json();
+            if (paystackData.authorizationUrl) {
+              // Redirect to Paystack's checkout page
+              window.location.href = paystackData.authorizationUrl;
+            } else {
+              toast({ title: 'Payment Initialization Failed', description: 'Could not get payment link from Paystack.', variant: 'destructive' });
+              setIsSubmitting(false);
+            }
+          } else {
+            const errorData = await paystackResponse.json();
+            toast({ title: 'Payment Initialization Failed', description: errorData.message || 'Something went wrong with Paystack.', variant: 'destructive' });
+            setIsSubmitting(false);
+          }
+        } catch (paymentError) {
+          console.error('Paystack initiation error:', paymentError);
+          toast({ title: 'Payment Error', description: 'An unexpected error occurred while initiating payment. Please try again.', variant: 'destructive' });
+          setIsSubmitting(false);
+        }
+
       } else {
-        const errorData = await response.json();
-        console.log(JSON.stringify(errorData));
+        const errorData = await registrationResponse.json();
+        console.error('Registration failed:', errorData);
         toast({ title: 'Registration Failed', description: errorData.message || 'Something went wrong during registration.', variant: 'destructive' });
+        setIsSubmitting(false);
       }
     } catch (error) {
       console.error('Registration submission error:', error);
       toast({ title: 'Registration Failed', description: 'An unexpected error occurred. Please try again.', variant: 'destructive' });
+      setIsSubmitting(false);
     }
   }
 
@@ -71,7 +118,7 @@ export default function RegisterPage() {
         <CardHeader className="text-center">
           <CardTitle className="text-3xl font-headline text-primary">Join Academia</CardTitle>
           <CardDescription className="text-foreground/70">
-            Start your learning journey with us today. Fill out the form below.
+            Register for {courseName === 'Unknown Course' ? 'a course' : `"${courseName}"`} and start your learning journey.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -85,7 +132,7 @@ export default function RegisterPage() {
                     <FormItem>
                       <FormLabel>First Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="John" {...field} />
+                        <Input placeholder="John" {...field} disabled={isSubmitting} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -98,7 +145,7 @@ export default function RegisterPage() {
                     <FormItem>
                       <FormLabel>Last Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="Doe" {...field} />
+                        <Input placeholder="Doe" {...field} disabled={isSubmitting} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -112,7 +159,7 @@ export default function RegisterPage() {
                   <FormItem>
                     <FormLabel>Email Address</FormLabel>
                     <FormControl>
-                      <Input type="email" placeholder="john.doe@example.com" {...field} />
+                      <Input type="email" placeholder="john.doe@example.com" {...field} disabled={isSubmitting} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -125,7 +172,7 @@ export default function RegisterPage() {
                   <FormItem>
                     <FormLabel>Phone Number (Optional)</FormLabel>
                     <FormControl>
-                      <Input type="tel" placeholder="123-456-7890" {...field} />
+                      <Input type="tel" placeholder="123-456-7890" {...field} disabled={isSubmitting} />
                     </FormControl>
                     <FormDescription>
                       We'll use this to send important updates if provided.
@@ -134,6 +181,15 @@ export default function RegisterPage() {
                   </FormItem>
                 )}
               />
+               <FormItem>
+                <FormLabel>Course</FormLabel>
+                <FormControl>
+                  <Input value={courseName} readOnly disabled className="bg-muted/50"/>
+                </FormControl>
+                <FormDescription>
+                  You are registering for this course.
+                </FormDescription>
+              </FormItem>
               <p className="text-xs text-muted-foreground">
                 By registering, you agree to our{' '}
                 <Link href="/terms-of-service" className="underline hover:text-accent">
@@ -144,8 +200,8 @@ export default function RegisterPage() {
                   Privacy Policy
                 </Link>.
               </p>
-              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? 'Processing...' : 'Enroll'}
+              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSubmitting}>
+                {isSubmitting ? 'Processing...' : `Enroll & Pay ${COURSE_AMOUNT_NGN} NGN`}
               </Button>
             </form>
           </Form>
@@ -154,3 +210,4 @@ export default function RegisterPage() {
     </div>
   );
 }
+
