@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
-import { sendEmail, createRegistrationConfirmationEmailHtml } from '@/lib/emailService';
+import { sendEmail } from '@/lib/emailService';
 
 export async function POST(request: Request) {
   console.log('POST /api/register: Received request');
@@ -53,23 +53,23 @@ export async function POST(request: Request) {
     console.log('POST /api/register: New user saved successfully:', newUser._id);
 
     // --- Send Confirmation Email ---
-    try {
-      const emailHtml = createRegistrationConfirmationEmailHtml(newUser.firstName, newUser.courseName); // courseName here is the category/id
-      const emailResult = await sendEmail({
-        to: newUser.email,
-        subject: `Welcome to Academia! Enrollment Confirmation for ${newUser.courseName}`,
-        html: emailHtml,
-      });
+    // try {
+    //   const emailHtml = await createRegistrationConfirmationEmailHtml(newUser.firstName, newUser.courseName); // courseName here is the category/id
+    //   const emailResult = await sendEmail({
+    //     to: newUser.email,
+    //     subject: `Welcome to Academia! Enrollment Confirmation for ${newUser.courseName}`,
+    //     html: emailHtml,
+    //   });
 
-      if (emailResult.success) {
-        console.log(`POST /api/register: Confirmation email sent successfully to ${newUser.email}.`);
-      } else {
-        console.warn(`POST /api/register: Failed to send confirmation email to ${newUser.email}. Reason: ${emailResult.message}`, emailResult.error);
-        // We don't block registration if email fails, but we log it.
-      }
-    } catch (emailError: any) {
-      console.error(`POST /api/register: Exception while trying to send confirmation email to ${newUser.email}`, emailError);
-    }
+    //   if (emailResult.success) {
+    //     console.log(`POST /api/register: Confirmation email sent successfully to ${newUser.email}.`);
+    //   } else {
+    //     console.warn(`POST /api/register: Failed to send confirmation email to ${newUser.email}. Reason: ${emailResult.message}`, emailResult.error);
+    //     // We don't block registration if email fails, but we log it.
+    //   }
+    // } catch (emailError: any) {
+    //   console.error(`POST /api/register: Exception while trying to send confirmation email to ${newUser.email}`, emailError);
+    // }
     // --- End of Email Sending ---
 
     const userResponse = {

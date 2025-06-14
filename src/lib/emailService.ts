@@ -48,26 +48,26 @@ export async function sendEmail({ to, subject, html, from }: SendEmailParams): P
 }
 
 // Example HTML template for registration confirmation
-export async function createRegistrationConfirmationEmailHtml(firstName: string, courseName: string): Promise<string> {
-  return `
-    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-      <div style="max-width: 600px; margin: 20px auto; padding: 20px; border: 1px solid #ddd; border-radius: 5px;">
-        <h1 style="font-size: 24px; color: #4F5B93; text-align: center;">Welcome to Academia, ${firstName}!</h1>
-        <p>Thank you for registering for the course: <strong>${courseName}</strong>.</p>
-        <p>We are thrilled to have you as part of our learning community. You can access your dashboard and course materials by logging into your account.</p>
-        <div style="text-align: center; margin: 20px 0;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002'}/dashboard/learner" style="background-color: #4F5B93; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">
-            Go to Your Dashboard
-          </a>
-        </div>
-        <p>If you have any questions, feel free to reply to this email or contact our support team.</p>
-        <p>Happy learning!</p>
-        <p>Best regards,<br/>The Academia Team</p>
-        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
-        <p style="text-align: center; font-size: 12px; color: #777;">
-          You received this email because you registered an account on Academia.
-        </p>
-      </div>
-    </div>
-  `;
-}
+// export async function createRegistrationConfirmationEmailHtml(firstName: string, courseName: string): Promise<string> {
+//   return `
+//     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+//       <div style="max-width: 600px; margin: 20px auto; padding: 20px; border: 1px solid #ddd; border-radius: 5px;">
+//         <h1 style="font-size: 24px; color: #4F5B93; text-align: center;">Welcome to Academia, ${firstName}!</h1>
+//         <p>Thank you for registering for the course: <strong>${courseName}</strong>.</p>
+//         <p>We are thrilled to have you as part of our learning community. You can access your dashboard and course materials by logging into your account.</p>
+//         <div style="text-align: center; margin: 20px 0;">
+//           <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002'}/dashboard/learner" style="background-color: #4F5B93; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">
+//             Go to Your Dashboard
+//           </a>
+//         </div>
+//         <p>If you have any questions, feel free to reply to this email or contact our support team.</p>
+//         <p>Happy learning!</p>
+//         <p>Best regards,<br/>The Academia Team</p>
+//         <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+//         <p style="text-align: center; font-size: 12px; color: #777;">
+//           You received this email because you registered an account on Academia.
+//         </p>
+//       </div>
+//     </div>
+//   `;
+// }
