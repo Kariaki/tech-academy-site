@@ -3,6 +3,19 @@ import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/models/User'; // Assuming IUser might be used for type hints if User model doesn't export it.
 
+// Placeholder function for sending email - replace with actual implementation
+// async function sendConfirmationEmail({ to, firstName, courseName }: { to: string; firstName: string; courseName: string }) {
+//   console.log(`Email sending STUB: To: ${to}, Name: ${firstName}, Course: ${courseName}`);
+//   // Example with a service:
+//   // const emailClient = new EmailService(process.env.EMAIL_API_KEY);
+//   // await emailClient.send({
+//   //   to,
+//   //   subject: `Welcome to Academia - Enrollment in ${courseName}`,
+//   //   html: `<p>Dear ${firstName},</p><p>Thank you for enrolling in ${courseName} at Academia!</p>`
+//   // });
+//   return Promise.resolve();
+// }
+
 export async function POST(request: Request) {
   console.log('POST /api/register: Received request');
 
@@ -44,12 +57,29 @@ export async function POST(request: Request) {
       lastName,
       email,
       phoneNumber: phoneNumber || '',
-      courseName,
+      courseName, // This should be the category/unique identifier
     });
 
     console.log('POST /api/register: Attempting to save new user:', newUser);
     await newUser.save();
     console.log('POST /api/register: New user saved successfully:', newUser._id);
+
+    // --- Placeholder for Email Sending ---
+    // IMPORTANT: Implement actual email sending logic using an email service (e.g., SendGrid, Resend, Mailgun).
+    // This is just a stub and will not send a real email.
+    try {
+      // await sendConfirmationEmail({
+      //   to: newUser.email,
+      //   firstName: newUser.firstName,
+      //   courseName: newUser.courseName, // This is the category/id (e.g., "se-frontend")
+      // });
+      console.log(`POST /api/register: STUB: Confirmation email would be sent to ${newUser.email} for course ${newUser.courseName}.`);
+    } catch (emailError: any) {
+      console.error(`POST /api/register: STUB: Failed to "send" confirmation email to ${newUser.email}`, emailError.message);
+      // Decide if email failure should block registration or just be logged.
+      // For now, we log and continue.
+    }
+    // --- End of Placeholder for Email Sending ---
 
     const userResponse = {
       id: newUser._id.toString(),
@@ -69,12 +99,11 @@ export async function POST(request: Request) {
     console.error('POST /api/register: Error message:', error.message);
     console.error('POST /api/register: Error stack:', error.stack);
 
-
-    if (error.code === 11000) {
+    if (error.code === 11000) { // MongoDB duplicate key error
         return NextResponse.json({ message: 'User with this email already exists. Please use a different email.', errorDetails: error.message }, { status: 409 });
     }
     
-    if (error.name === 'ValidationError') {
+    if (error.name === 'ValidationError') { // Mongoose validation error
         let errors: { [key: string]: string } = {};
         for (let field in error.errors) {
             errors[field] = error.errors[field].message;
