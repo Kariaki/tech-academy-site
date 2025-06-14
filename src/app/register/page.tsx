@@ -4,7 +4,8 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { usePaystackPayment } from 'react-paystack';
 import {
   Form,
   FormControl,
@@ -18,14 +19,20 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { registrationSchema, type RegistrationFormData } from '@/schemas/registrationSchema'; 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
-// Define a placeholder amount for the course.
-// Paystack expects the amount in the smallest currency unit (kobo for NGN).
-// The API /api/paystack/initiate will handle conversion from NGN to kobo if amount is sent in NGN.
 const COURSE_AMOUNT_NGN = 10000; // Example: 10,000 NGN
+
+// IMPORTANT: Add your Paystack Public Key to .env.local as NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY
+const PAYSTACK_PUBLIC_KEY = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
+
+interface PaystackConfig {
+  reference: string;
+  email: string;
+  amount: number; // Amount in kobo
+  publicKey: string;
+}
 
 export default function RegisterPage() {
   const { toast } = useToast();
@@ -33,7 +40,6 @@ export default function RegisterPage() {
   const searchParams = useSearchParams();
   const courseNameParam = searchParams.get('course');
   
-  // Ensure courseName is a non-empty string, default if not present or invalid
   const courseName = courseNameParam && courseNameParam.trim() !== '' ? courseNameParam.trim() : 'Unknown Course';
 
   const form = useForm<RegistrationFormData>({
@@ -47,126 +53,134 @@ export default function RegisterPage() {
   });
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [paymentConfig, setPaymentConfig] = React.useState<PaystackConfig | null>(null);
+  
+  const initializePayment = usePaystackPayment(paymentConfig as PaystackConfig);
+
+  const handlePaymentSuccess = async (transaction: any) => {
+    toast({ title: 'Payment Successful (Client)', description: `Reference: ${transaction.reference}. Verifying...` });
+    setIsSubmitting(true); // Keep submitting true while verifying
+
+    try {
+      const verifyResponse = await fetch('/api/paystack/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference: transaction.reference }),
+      });
+
+      const verifyData = await verifyResponse.json();
+
+      if (verifyResponse.ok && verifyData.status === 'success') {
+        toast({ title: 'Payment Verified!', description: 'Enrollment complete. Redirecting to dashboard...' });
+        // TODO: Redirect to a learner dashboard or course page
+        router.push('/dashboard/learner'); 
+      } else {
+        toast({ title: 'Payment Verification Failed', description: verifyData.message || 'Could not verify payment. Please contact support.', variant: 'destructive' });
+      }
+    } catch (error) {
+      console.error('Payment verification error:', error);
+      toast({ title: 'Verification Error', description: 'An error occurred while verifying payment. Contact support.', variant: 'destructive' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handlePaymentClose = () => {
+    toast({ title: 'Payment Popup Closed', description: 'You can try paying again if you wish.', variant: 'default' });
+    setIsSubmitting(false);
+  };
+  
+  React.useEffect(() => {
+    if (paymentConfig && paymentConfig.publicKey && paymentConfig.reference) {
+      initializePayment(handlePaymentSuccess, handlePaymentClose);
+    }
+  }, [paymentConfig, initializePayment]);
+
 
   async function onSubmit(data: RegistrationFormData) {
     setIsSubmitting(true);
+
+    if (!PAYSTACK_PUBLIC_KEY) {
+      toast({ title: 'Configuration Error', description: 'Paystack public key is not set. Payment cannot proceed.', variant: 'destructive' });
+      console.error('NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY is not set in environment variables.');
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
+      // Step 1: Register User
       const registrationResponse = await fetch('/api/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...data, courseName: courseName }),
+      });
+
+      if (!registrationResponse.ok) {
+        let errorDescription = 'An unknown error occurred during registration.';
+        try {
+          const errorData = await registrationResponse.json();
+          errorDescription = errorData.message || JSON.stringify(errorData) || 'Failed to register. Please try again.';
+          console.error('Registration failed (parsed JSON):', errorData);
+        } catch (e) {
+          const errorText = await registrationResponse.text();
+          errorDescription = `Registration failed. Server error (Status: ${registrationResponse.status}).`;
+          console.error('Registration server returned non-JSON response:', errorText.substring(0, 500));
+        }
+        toast({ title: 'Registration Failed', description: errorDescription, variant: 'destructive' });
+        setIsSubmitting(false);
+        return;
+      }
+      
+      toast({ title: 'Registration Complete!', description: `Welcome, ${data.firstName}! Proceeding to payment.`, variant: 'default' });
+
+      // Step 2: Initiate Paystack Transaction (get reference, email, amountInKobo)
+      const paystackInitResponse = await fetch('/api/paystack/initiate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...data,
+          amount: COURSE_AMOUNT_NGN,
+          email: data.email,
           courseName: courseName,
         }),
       });
 
-      if (registrationResponse.ok) {
-        // const registrationData = await registrationResponse.json(); // You might use this if needed
-        toast({ title: 'Registration Step 1 Complete!', description: `Welcome, ${data.firstName}! Proceeding to payment.`, variant: 'default' });
-
-        // Now, initiate Paystack payment
+      if (!paystackInitResponse.ok) {
+        let errorDescription = 'Failed to initialize payment with Paystack.';
         try {
-          const paystackResponse = await fetch('/api/paystack/initiate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              amount: COURSE_AMOUNT_NGN, // Send amount in NGN, API will convert to kobo
-              email: data.email,
-              courseName: courseName,
-            }),
-          });
-
-          if (paystackResponse.ok) {
-            const paystackData = await paystackResponse.json();
-            if (paystackData.authorizationUrl) {
-              // Redirect to Paystack's checkout page
-              window.location.href = paystackData.authorizationUrl;
-            } else {
-              toast({ title: 'Payment Initialization Failed', description: 'Could not get payment link from Paystack. Please check server logs.', variant: 'destructive' });
-              setIsSubmitting(false);
-              return; // Stop execution
-            }
-          } else {
-            let errorDescription = 'Something went wrong with Paystack.';
-            try {
-              const contentType = paystackResponse.headers.get("content-type");
-              if (contentType && contentType.includes("application/json")) {
-                const errorData = await paystackResponse.json();
-                if (errorData && errorData.message) {
-                  errorDescription = errorData.message;
-                  console.error('Paystack initiation failed (parsed JSON):', errorData);
-                } else if (errorData && Object.keys(errorData).length === 0 && errorData.constructor === Object) {
-                    errorDescription = 'Payment initialization failed: The server returned an empty error response. Please check server logs.';
-                    console.error('Paystack initiation failed: Server returned an empty JSON object.', JSON.stringify(errorData));
-                } else {
-                    errorDescription = 'Payment initialization failed: The server sent an unexpected error format. Please check server logs.';
-                    console.error('Paystack initiation failed: Server returned non-standard JSON error.', JSON.stringify(errorData));
-                }
-              } else {
-                const errorText = await paystackResponse.text();
-                errorDescription = `Payment initialization server error (Status: ${paystackResponse.status}).`;
-                console.error("Paystack initiation returned non-JSON response:", errorText.substring(0, 500));
-              }
-            } catch (e) {
-              console.error("Error processing Paystack error response:", e);
-              errorDescription = `Payment initialization failed. Could not process server response (Status: ${paystackResponse.status}).`;
-            }
-            toast({ title: 'Payment Initialization Failed', description: errorDescription, variant: 'destructive' });
-            setIsSubmitting(false);
-            return; // Stop execution
-          }
-        } catch (paymentError) {
-          console.error('Paystack initiation network/client error:', paymentError);
-          toast({ title: 'Payment Error', description: 'An unexpected error occurred while initiating payment. Please check your connection and try again.', variant: 'destructive' });
-          setIsSubmitting(false);
-          return; // Stop execution
-        }
-
-      } else {
-        // REGISTRATION FAILED
-        let errorDescription = 'An unknown error occurred during registration.';
-        try {
-          const contentType = registrationResponse.headers.get("content-type");
-          if (contentType && contentType.includes("application/json")) {
-            const errorData = await registrationResponse.json();
-            if (errorData && errorData.message) {
-              errorDescription = errorData.message;
-              console.error('Registration failed (parsed JSON):', errorData);
-            } else if (errorData && Object.keys(errorData).length === 0 && errorData.constructor === Object) {
-              errorDescription = 'Registration failed: The server returned an empty error response. Please check server logs.';
-              console.error('Registration failed: Server returned an empty JSON object.', JSON.stringify(errorData));
-            } else {
-              errorDescription = 'Registration failed: The server sent an unexpected error format. Please check server logs.';
-              console.error('Registration failed: Server returned non-standard JSON error.', JSON.stringify(errorData));
-            }
-          } else {
-            const errorText = await registrationResponse.text();
-            errorDescription = `Registration failed. Server returned a non-JSON response (Status: ${registrationResponse.status}).`;
-            console.error('Registration server returned non-JSON response (snippet):', errorText.substring(0, 500));
-          }
+          const errorData = await paystackInitResponse.json();
+          errorDescription = errorData.message || JSON.stringify(errorData) || 'Could not get payment details from Paystack.';
+          console.error('Paystack initiation failed (parsed JSON):', errorData);
         } catch (e) {
-          console.error('Error processing registration failure response:', e);
-          errorDescription = `Registration failed, and there was an issue processing the error message from the server (Status: ${registrationResponse.status}).`;
+          const errorText = await paystackInitResponse.text();
+          errorDescription = `Payment initialization server error (Status: ${paystackInitResponse.status}).`;
+          console.error("Paystack initiation returned non-JSON response:", errorText.substring(0, 500));
         }
-        
-        toast({ title: 'Registration Failed', description: errorDescription, variant: 'destructive' });
+        toast({ title: 'Payment Initialization Failed', description: errorDescription, variant: 'destructive' });
         setIsSubmitting(false);
-        return; // Stop execution
+        return;
       }
+
+      const paystackInitData = await paystackInitResponse.json();
+
+      if (paystackInitData.reference && paystackInitData.email && paystackInitData.amountInKobo) {
+        setPaymentConfig({
+            reference: paystackInitData.reference,
+            email: paystackInitData.email,
+            amount: paystackInitData.amountInKobo,
+            publicKey: PAYSTACK_PUBLIC_KEY,
+        });
+        // The useEffect will call initializePayment now
+      } else {
+        toast({ title: 'Payment Setup Error', description: 'Missing necessary details from Paystack. Please try again.', variant: 'destructive' });
+        setIsSubmitting(false);
+      }
+
     } catch (error) {
-      console.error('Registration submission error:', error);
-      toast({ title: 'Registration Failed', description: 'An unexpected error occurred. Please try again.', variant: 'destructive' });
+      console.error('Full submission/payment error:', error);
+      toast({ title: 'Error', description: 'An unexpected error occurred. Please try again.', variant: 'destructive' });
       setIsSubmitting(false);
-      return; // Stop execution
     }
-    // It's good practice to ensure isSubmitting is reset if all operations complete successfully
-    // but in this flow, successful Paystack initiation redirects, so this might not be strictly necessary.
-    // However, if redirect fails for some reason *after* Paystack URL is obtained but before redirect happens:
-    setIsSubmitting(false);
+    // setIsSubmitting will be handled by onSuccess/onClose or if an error occurs earlier
   }
 
   return (
@@ -176,6 +190,9 @@ export default function RegisterPage() {
           <CardTitle className="text-3xl font-headline text-primary">Join Academia</CardTitle>
           <CardDescription className="text-foreground/70">
             Register for {courseName === 'Unknown Course' ? 'a course' : `"${courseName}"`} and start your learning journey.
+            {!PAYSTACK_PUBLIC_KEY && (
+              <p className="text-red-500 text-xs mt-2">Payment system is currently unavailable. Administrator: Please set NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY.</p>
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -229,7 +246,7 @@ export default function RegisterPage() {
                   <FormItem>
                     <FormLabel>Phone Number (Optional)</FormLabel>
                     <FormControl>
-                      <Input type="tel" placeholder="123-456-7890" {...field} disabled={isSubmitting} />
+                      <Input type="tel" placeholder="123-456-7890" {...field} disabled={isSubmitting || !PAYSTACK_PUBLIC_KEY} />
                     </FormControl>
                     <FormDescription>
                       We'll use this to send important updates if provided.
@@ -257,7 +274,7 @@ export default function RegisterPage() {
                   Privacy Policy
                 </Link>.
               </p>
-              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSubmitting}>
+              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSubmitting || !PAYSTACK_PUBLIC_KEY}>
                 {isSubmitting ? 'Processing...' : `Enroll & Pay ${COURSE_AMOUNT_NGN} NGN`}
               </Button>
             </form>

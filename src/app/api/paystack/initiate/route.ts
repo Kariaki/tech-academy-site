@@ -25,9 +25,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ message: 'Invalid amount provided.' }, { status: 400 });
     }
 
-
-    // Paystack amount is in kobo (for NGN). Convert from currency unit to kobo.
-    // Assuming amount is in NGN and is a number representing the value in Naira.
     const amountInKobo = Math.round(amount * 100); // Ensure it's an integer
 
     const transactionDetails = {
@@ -37,14 +34,19 @@ export async function POST(req: NextRequest) {
         course_name: courseName,
         // Add any other relevant metadata here
       },
-      // You can add callback_url here if you are using redirects instead of popup
-      // callback_url: 'YOUR_VERIFICATION_URL_HERE/payment-status',
+      // You can add callback_url here if you are using redirects, but for popup, it's handled client-side
     };
 
     const response = await paystack.transaction.initialize(transactionDetails);
 
-    if (response.status && response.data && response.data.authorization_url) {
-      return NextResponse.json({ authorizationUrl: response.data.authorization_url });
+    if (response.status && response.data && response.data.access_code && response.data.reference) {
+      // Return access_code and reference for client-side SDK
+      return NextResponse.json({ 
+        accessCode: response.data.access_code,
+        reference: response.data.reference,
+        email: email, // Pass back email for consistency
+        amountInKobo: amountInKobo, // Pass back amount in kobo
+      });
     } else {
       console.error('Paystack initialization failed:', response.message, response.data);
       return NextResponse.json({ message: response.message || 'Failed to initialize payment with Paystack. Please try again.' }, { status: 400 });
