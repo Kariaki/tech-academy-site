@@ -1,0 +1,72 @@
+# Node dependencies
+node_modules/
+.firebase/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.pnp/
+.pnp.js
+
+# Next.js build outputs
+.next/
+out/
+build/
+
+# Environment files
+.env*
+!.env.example  # Keep only example envs if you have one
+
+# Logs
+*.log
+logs/
+*.pid
+*.seed
+*.pid.lock
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Databases
+*.sqlite
+*.sqlite3
+*.db
+
+# IDEs and Editors
+.idea/
+.vscode/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Vercel deployment folder
+.vercel/
+
+# Coverage reports
+coverage/
+
+# Miscellaneous generated files
+*.pem
+*.crt
+*.key
+*.zip
+*.tar
+*.gz
+
+# Cache directories
+.cache/
+.next/cache/
+dist/
+tmp/
+temp/
+
+# Public assets (optional: uncomment if large)
+/public/images
+/public/videos
+
+# TypeScript build files
+*.tsbuildinfo
